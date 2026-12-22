@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>鳄梨口播动效编辑台 · Studio</title>
+  <meta name="description" content="上传 SRT 口播字幕 → 一键自动配卡 → 本地微调文字/位置/配色/速度 → 导出透明动效层拖进剪映。">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238FA396'/%3E%3Cstop offset='1' stop-color='%237C8EA6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='url(%23g)'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='32' font-family='sans-serif' font-weight='600' fill='%23fff'%3E%E9%B3%84%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/studio.css">
+</head>
+<body class="studio-body">
+
+  <!-- 顶部毛玻璃工作台栏 -->
+  <header class="studio-topbar">
+    <div class="studio-topbar-in">
+      <div class="studio-brand">
+        <a href="index.html" class="back-pill" title="返回视觉参考图鉴">← 图鉴库（791）</a>
+        <div class="studio-title-group">
+          <h1 class="studio-h1">鳄梨口播动效编辑台</h1>
+          <span class="studio-sub">上传 SRT → 自动配卡 → 手动微调 → 导出透明层进剪映</span>
+        </div>
+      </div>
+
+      <div class="studio-top-actions">
+        <button type="button" class="btn btn-ghost" id="btn-load-sample">载入示例口播稿</button>
+        <label class="btn" style="cursor:pointer;">
+          上传 SRT
+          <input type="file" id="srt-file-input" accept=".srt,.txt" hidden>
+        </label>
+        <button type="button" class="btn" id="btn-paste-srt">粘贴字幕</button>
+        <button type="button" class="btn" id="btn-ai-prompt" title="复制给 Claude/Gemini 做一次语义精排，省 Token">复制 AI 精排词</button>
+        <button type="button" class="btn" id="btn-import-json" title="导入 AI 精排结果或历史工程">导入 JSON</button>
+        <button type="button" class="btn" id="btn-export-json" title="保存工程文件及 AI 对比偏好">保存工程</button>
+        <button type="button" class="btn btn-primary" id="btn-export-video">导出透明视频</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 三栏工作台主体 -->
+  <main class="studio-workspace">
+
+    <!-- 左栏：字幕分段与动效卡列表 -->
+    <aside class="studio-panel studio-left" aria-label="动效卡列表">
+      <div class="panel-head">
+        <div class="panel-head-title">
+          <strong>口播动效卡</strong>
+          <span class="meta-tag tone-blue" id="card-count-badge">0 张</span>
+        </div>
+        <div class="panel-head-btns">
+          <button type="button" class="chip" id="btn-auto-pair" title="用本地规则零 Token 重新智能配卡">重新自动配卡</button>
+          <button type="button" class="chip" id="btn-add-card">+ 加卡</button>
+        </div>
+      </div>
+      <div class="card-list" id="card-list"></div>
+    </aside>
+
+    <!-- 中栏：实时透明画布预览 + 时间轴 -->
+    <section class="studio-center" aria-label="预览与时间轴">
+      <div class="preview-toolbar">
+        <div class="seg-group" role="group" aria-label="画幅比例">
+          <button type="button" class="seg-btn is-active" data-ratio="9:16">9:16 竖屏</button>
+          <button type="button" class="seg-btn" data-ratio="16:9">16:9 横屏</button>
+        </div>
+
+        <div class="seg-group" role="group" aria-label="预览背景">
+          <button type="button" class="seg-btn is-active" data-bg="checker">透明底</button>
+          <button type="button" class="seg-btn" data-bg="dark">暗色口播</button>
+          <button type="button" class="seg-btn" data-bg="light">亮色口播</button>
+        </div>
+
+        <label class="toggle-inline">
+          <input type="checkbox" id="cb-show-chapter" checked>
+          常驻章节条
+        </label>
+        <label class="toggle-inline">
+          <input type="checkbox" id="cb-show-subtitle" checked>
+          预览字幕
+        </label>
+      </div>
+
+      <div class="stage-viewport">
+        <div class="stage-frame ratio-9-16 bg-checker" id="stage-frame">
+          <canvas id="studio-canvas"></canvas>
+          <div class="export-overlay" id="export-overlay" hidden>
+            <div class="export-spinner"></div>
+            <p id="export-status-text">正在逐帧渲染透明视频…</p>
+            <button type="button" class="btn btn-ghost" id="btn-cancel-export">取消导出</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 播放与时间轴 -->
+      <div class="timeline-card">
+        <div class="transport-row">
+          <button type="button" class="btn btn-primary transport-play" id="btn-play-pause">▶ 播放</button>
+          <span class="time-readout" id="time-readout">00:00.0 / 00:00.0</span>
+          <input type="range" id="time-scrubber" class="scrubber" min="0" max="30" step="0.05" value="0" aria-label="时间轴进度">
+          <button type="button" class="btn btn-ghost" id="btn-export-png" title="导出当前画面透明 PNG 关键帧">导出此帧 PNG</button>
+        </div>
+        <div class="timeline-track" id="timeline-track" aria-label="动效卡时间轴"></div>
+      </div>
+    </section>
+
+    <!-- 右栏：选中卡片参数微调 -->
+    <aside class="studio-panel studio-right" aria-label="动效卡参数">
+      <div class="panel-head">
+        <strong>属性微调</strong>
+        <button type="button" class="chip" id="btn-delete-card" style="color:#9e5f5f;">删除此卡</button>
+      </div>
+
+      <div class="inspector-body" id="inspector-body">
+        <div class="inspector-empty" id="inspector-empty">
+          点选左侧任意一张动效卡，即可调整文字、类型、时间、位置、配色与速度。
+        </div>
+
+        <form id="inspector-form" class="inspector-form" hidden>
+          <div class="field-group">
+            <label for="f-template">动效组件（发布会风格 · 中文优先）</label>
+            <select id="f-template" class="studio-select"></select>
+          </div>
+
+          <div class="field-group">
+            <label for="f-title">主标题（短促有力更有质感）</label>
+            <input type="text" id="f-title" class="studio-input" placeholder="例如：核心稳住再推起">
+          </div>
+
+          <div class="field-group">
+            <label for="f-sub">副标题 / 补充说明（或滚动数字）</label>
+            <input type="text" id="f-sub" class="studio-input" placeholder="例如：5,000+ 节团课经验 · 避坑指南">
+          </div>
+
+          <div class="field-group">
+            <label for="f-badge">小角标</label>
+            <input type="text" id="f-badge" class="studio-input" placeholder="例如：重点 / 误区 / 01">
+          </div>
+
+          <div class="field-row-2">
+            <div class="field-group">
+              <label for="f-start">开始（秒）</label>
+              <input type="number" id="f-start" class="studio-input" step="0.1" min="0">
+            </div>
+            <div class="field-group">
+              <label for="f-end">结束（秒）</label>
+              <input type="number" id="f-end" class="studio-input" step="0.1" min="0.5">
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label>快捷位置</label>
+            <div class="pos-pills" id="pos-pills">
+              <button type="button" class="chip" data-pos="top">顶部</button>
+              <button type="button" class="chip" data-pos="center">居中</button>
+              <button type="button" class="chip" data-pos="lower">偏下</button>
+              <button type="button" class="chip" data-pos="left-low">左下</button>
+              <button type="button" class="chip" data-pos="right-low">右下</button>
+            </div>
+          </div>
+
+          <div class="field-row-2">
+            <div class="field-group">
+              <label for="f-x">水平偏移：<span id="val-x">0</span>%</label>
+              <input type="range" id="f-x" min="-35" max="35" step="1" value="0">
+            </div>
+            <div class="field-group">
+              <label for="f-y">垂直偏移：<span id="val-y">0</span>%</label>
+              <input type="range" id="f-y" min="-35" max="35" step="1" value="0">
+            </div>
+          </div>
+
+          <div class="field-row-2">
+            <div class="field-group">
+              <label for="f-scale">缩放：<span id="val-scale">1.00</span>x</label>
+              <input type="range" id="f-scale" min="0.6" max="1.5" step="0.05" value="1">
+            </div>
+            <div class="field-group">
+              <label for="f-speed">动画速度：<span id="val-speed">1.0</span>x</label>
+              <input type="range" id="f-speed" min="0.5" max="2.0" step="0.1" value="1">
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label>配色主题</label>
+            <div class="swatch-row" id="theme-swatches"></div>
+          </div>
+
+          <div class="field-group">
+            <label for="f-subtitle">关联口播原句</label>
+            <textarea id="f-subtitle" class="studio-textarea" rows="2"></textarea>
+          </div>
+
+          <div class="tip-box">
+            <strong>导出进剪映小贴士：</strong><br>
+            点右上角「导出透明视频」会生成带 Alpha 透明通道的 <code>.webm</code>（Chrome / Edge 效果最佳）。拖进剪映叠在原口播上方即可；若需 Mac 剪映 / Final Cut Pro 通吃的 <code>.mov</code>，可运行：<br>
+            <code>ffmpeg -c:v libvpx-vp9 -i input.webm -c:v prores_ks -pix_fmt yuva444p10le out.mov</code>
+          </div>
+
+          <div class="field-group">
+            <button type="button" class="btn" id="btn-export-diff" style="width:100%;">复制「AI vs 我修改」审美对比（用于长期迭代）</button>
+          </div>
+        </form>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 粘贴 SRT 弹窗 -->
+  <dialog id="paste-modal" class="detail-modal" style="max-width:620px;">
+    <div class="modal-bar">
+      <strong>粘贴 SRT 字幕或口播稿</strong>
+      <button type="button" class="btn btn-ghost" id="paste-close">✕ 关闭</button>
+    </div>
+    <div class="modal-content" style="gap:12px;">
+      <p class="modal-text" style="font-size:13px;color:var(--ink-muted);">
+        支持标准 <code>.srt</code> 格式；如果直接粘贴纯文本口播稿（每行一句），会自动按语速估算时间轴并配卡。
+      </p>
+      <textarea id="paste-textarea" class="studio-textarea" rows="10" placeholder="1&#10;00:00:00,000 --> 00:00:03,200&#10;带了 5000 多节团课，我发现新手练核心最容易踩这个坑..."></textarea>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" class="btn btn-ghost" id="paste-cancel">取消</button>
+        <button type="button" class="btn btn-primary" id="paste-confirm" style="flex:none;padding:9px 22px;">解析并自动配卡</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 导入 JSON 弹窗 -->
+  <dialog id="import-modal" class="detail-modal" style="max-width:620px;">
+    <div class="modal-bar">
+      <strong>导入 AI 排片 JSON / 历史工程</strong>
+      <button type="button" class="btn btn-ghost" id="import-close">✕ 关闭</button>
+    </div>
+    <div class="modal-content" style="gap:12px;">
+      <p class="modal-text" style="font-size:13px;color:var(--ink-muted);">
+        把 Claude / Gemini 根据「复制 AI 精排词」返回 JSON 粘贴进来，或者上传之前保存的工程 JSON 文件。
+      </p>
+      <textarea id="import-textarea" class="studio-textarea" rows="10" placeholder='{"ratio":"9:16","cards":[...]}'></textarea>
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <label class="btn" style="cursor:pointer;">
+          选择 JSON 文件
+          <input type="file" id="json-file-input" accept=".json" hidden>
+        </label>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-ghost" id="import-cancel">取消</button>
+          <button type="button" class="btn btn-primary" id="import-confirm" style="flex:none;padding:9px 22px;">导入编辑台</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite">已完成</div>
+
+  <script src="js/studio.js"></script>
+</body>
+</html>
