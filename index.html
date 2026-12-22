@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>鳄梨视觉参考素材库 · AI 视频与视觉图鉴</title>
+  <meta name="description" content="汇总 motion-prompt（264 条动效/镜头/画风/UI 实时演示）与 Atlas of Visual Effects（527 条视觉特效史与 AI 图像管线），苹果风 × 莫兰迪色系本地离线参考图鉴。">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%238FA396'/%3E%3Cstop offset='1' stop-color='%237C8EA6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='url(%23g)'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='32' font-family='sans-serif' font-weight='600' fill='%23fff'%3E%E9%B3%84%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- 顶部专属 Banner 头图 + 圆形头像 -->
+  <header class="hero-section wrap">
+    <div class="hero-card">
+      <div class="hero-inner">
+        <div class="avatar-wrap" title="如需替换个人照片，可放入 assets/avatar.jpg 并在 index.html 启用 img 标签">
+          <!-- 如需显示本地头像照片，取消下行注释并放置 assets/avatar.jpg -->
+          <!-- <img src="assets/avatar.jpg" alt="鳄梨头像"> -->
+          <span class="avatar-fallback" style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;">鳄</span>
+        </div>
+        <div class="hero-copy">
+          <span class="hero-eyebrow">AI 视频与视觉参考工作台 · 离线可查</span>
+          <h1 class="hero-title">鳄梨视觉参考素材库</h1>
+          <p class="hero-subtitle">
+            收录 <strong>motion-prompt</strong>（动效、镜头运动、摄影光影、画风与网页动效实时演示）与
+            <strong>Atlas of Visual Effects</strong>（1820–2026 视觉特效史与 AI 图像管线），翻看挑风格、一键复制提示词直接喂给 AI。
+          </p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- 统计小卡 -->
+    <section class="stats-grid" aria-label="素材库统计">
+      <div class="stat-card" data-tone="blue">
+        <span class="stat-label">收录总数</span>
+        <strong class="stat-value" id="stat-total">—</strong>
+        <span class="stat-note">双来源统一整理</span>
+      </div>
+      <div class="stat-card" data-tone="sage">
+        <span class="stat-label">实时动画 / 示例图</span>
+        <strong class="stat-value" id="stat-motion">—</strong>
+        <span class="stat-note">motion-prompt · MIT 开源</span>
+      </div>
+      <div class="stat-card" data-tone="clay">
+        <span class="stat-label">视觉特效史词条</span>
+        <strong class="stat-value" id="stat-atlas">—</strong>
+        <span class="stat-note">历史 333 + 机器/AI 194</span>
+      </div>
+      <div class="stat-card" data-tone="ink">
+        <span class="stat-label">当前筛选显示</span>
+        <strong class="stat-value" id="stat-visible">—</strong>
+        <span class="stat-note" id="stat-loaded-note">按需懒加载，丝滑不卡</span>
+      </div>
+    </section>
+
+    <!-- 吸顶毛玻璃工具栏 -->
+    <section class="toolbar-sticky" aria-label="搜索与筛选">
+      <div class="toolbar-panel">
+        <div class="toolbar-row">
+          <div class="tabs" role="tablist" aria-label="切换资料库">
+            <button class="tab-btn" role="tab" type="button" data-tab="all" aria-selected="true">
+              全部 <span class="tab-count" id="tc-all">0</span>
+            </button>
+            <button class="tab-btn" role="tab" type="button" data-tab="motion" aria-selected="false">
+              动效与镜头 <span class="tab-count" id="tc-motion">0</span>
+            </button>
+            <button class="tab-btn" role="tab" type="button" data-tab="atlas" aria-selected="false">
+              视觉特效史 <span class="tab-count" id="tc-atlas">0</span>
+            </button>
+          </div>
+
+          <div class="search-controls">
+            <label class="search-box">
+              <span class="sr-only">搜索中英文名、介绍或提示词</span>
+              <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+                <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+                <path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+              <input id="search-input" class="search-input" type="search" autocomplete="off"
+                placeholder="搜中英文名、编号、简介、提示词…">
+            </label>
+
+            <select id="group-filter" class="select-pill" aria-label="按分类筛选">
+              <option value="all">全部分类</option>
+            </select>
+
+            <button id="play-toggle" class="icon-pill-btn" type="button" aria-pressed="true" title="暂停或播放所有动画预览">
+              <span id="play-icon" aria-hidden="true">⏸</span>
+              <span id="play-label">暂停动画</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="chip-row" id="quick-chips">
+          <!-- JS 动态渲染快捷分类胶囊 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 数量与状态提示 -->
+    <div class="result-bar">
+      <span id="result-summary">正在载入图鉴数据…</span>
+      <span style="font-size:12px;color:var(--ink-subtle);">提示：点任意卡片顶部画面可放大查看详情，仅屏幕内动画会播放以节省性能</span>
+    </div>
+
+    <!-- 主内容区（按分类分组 + 懒加载） -->
+    <div id="catalog-root" aria-live="polite"></div>
+
+    <!-- 懒加载按钮与自动触发哨兵 -->
+    <div class="load-more-wrap" id="load-more-wrap" hidden>
+      <button type="button" class="load-more-btn" id="load-more-btn">加载更多卡片</button>
+      <span id="load-more-hint" style="font-size:12px;color:var(--ink-subtle);"></span>
+      <div id="load-sentinel" style="height:1px;width:100%;"></div>
+    </div>
+
+    <div class="empty-state" id="empty-state" hidden>
+      <p style="font-size:16px;font-weight:600;color:var(--ink);margin:0 0 6px;">没有找到匹配的条目</p>
+      <p style="margin:0 0 14px;font-size:13.5px;">试试换个中文/英文关键词，或者清空筛选条件。</p>
+      <button type="button" class="btn btn-primary" id="reset-filters-btn" style="flex:none;padding:9px 20px;">清空筛选</button>
+    </div>
+  </main>
+
+  <!-- 详情放大弹窗 -->
+  <dialog id="detail-modal" class="detail-modal" aria-labelledby="modal-title">
+    <div class="modal-bar">
+      <span class="modal-id" id="modal-id">#000</span>
+      <div class="modal-nav">
+        <button type="button" class="btn btn-ghost" id="modal-prev" aria-label="上一条">← 上一条</button>
+        <button type="button" class="btn btn-ghost" id="modal-next" aria-label="下一条">下一条 →</button>
+        <button type="button" class="btn btn-ghost" id="modal-close" aria-label="关闭">✕ 关闭</button>
+      </div>
+    </div>
+    <div class="modal-content">
+      <div class="modal-stage" id="modal-stage"></div>
+      <div class="modal-grid">
+        <div>
+          <h2 class="modal-h" id="modal-title"></h2>
+          <p class="modal-sub" id="modal-en"></p>
+          <div class="card-meta-line" id="modal-tags" style="margin-bottom:10px;"></div>
+          <p class="modal-text" id="modal-desc"></p>
+          <div id="modal-extra-left"></div>
+        </div>
+        <div>
+          <h3 class="modal-sec-h" style="margin-top:0;">提示词（保留英文原版，避免丢失专业叫法）</h3>
+          <pre class="modal-prompt-box" id="modal-prompt"></pre>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button type="button" class="btn btn-primary" id="modal-copy-prompt">复制提示词</button>
+            <button type="button" class="btn" id="modal-copy-name">复制名称</button>
+            <a class="btn btn-ghost" id="modal-source-link" href="#" target="_blank" rel="noopener noreferrer">原出处 ↗</a>
+          </div>
+          <p id="modal-license-note" style="margin:12px 0 0;font-size:12px;color:var(--ink-subtle);line-height:1.6;"></p>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <footer class="site-footer wrap">
+    <div class="footer-row">
+      <div>
+        <strong>来源与许可</strong><br>
+        · 动效手法库：<a href="https://github.com/showheyohtaki/motion-prompt" target="_blank" rel="noopener noreferrer">showheyohtaki/motion-prompt</a>（MIT License © 2026 Shohei Ohtaki，保留版权声明，动画与画风示例图已本地随附）<br>
+        · 视觉特效史：<a href="https://atlas.letz.ai/" target="_blank" rel="noopener noreferrer">Atlas of Visual Effects by LetzAI</a>（非统一开源协议，版权归原作者/各图源所有；带 © 或未授权图片仅留外链不搬运）
+      </div>
+      <div style="text-align:right;">
+        <strong>中文整理：鳄梨</strong><br>
+        数据和页面已分离，新增条目只需编辑 <code>data/atlas-data.js</code><br>
+        头像替换：放入 <code>assets/avatar.jpg</code> 刷新即可
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite">已复制到剪贴板</div>
+
+  <!-- 数据与 MIT 开源动效运行时 -->
+  <script src="js/runtime.js"></script>
+  <script src="packs/motion/pack.js"></script>
+  <script src="packs/motion2/pack.js"></script>
+  <script src="packs/camera/pack.js"></script>
+  <script src="packs/camera2/pack.js"></script>
+  <script src="packs/photo/pack.js"></script>
+  <script src="packs/artstyle/pack.js"></script>
+  <script src="packs/diagram/pack.js"></script>
+  <script src="packs/lp/pack.js"></script>
+  <script src="packs/lp2/pack.js"></script>
+  <script src="packs/lp3/pack.js"></script>
+  <script src="packs/ui/pack.js"></script>
+  <script src="data/atlas-data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
